@@ -1,0 +1,8 @@
+format: json
+severity:
+  - CRITICAL
+  - HIGH
+  - MEDIUM
+  - LOW
+exit-code: 0
+timeout: 10m

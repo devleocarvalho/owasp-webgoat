@@ -1,0 +1,10 @@
+services:
+  webgoat:
+    image: webgoat/webgoat:latest
+    container_name: webgoat-staging
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    environment:
+      - TZ=Europe/Madrid
+    restart: unless-stopped

@@ -1,0 +1,17 @@
+{
+  "project": "04-owasp-webgoat",
+  "gates": {
+    "gate_a_advisory": {
+      "mode": "advisory",
+      "blocking": false,
+      "continue_on_error": true,
+      "thresholds": { "CRITICAL": 0, "HIGH": 0, "MEDIUM": 10 }
+    },
+    "gate_b_blocking": {
+      "mode": "blocking",
+      "blocking": true,
+      "continue_on_error": false,
+      "thresholds": { "CRITICAL": 0, "HIGH": 0, "MEDIUM": 10 }
+    }
+  }
+}

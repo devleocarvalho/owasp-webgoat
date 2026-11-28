@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 860" width="100%" height="100%">
+  <defs>
+    <style>
+      .title { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 18px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 11.5px; fill: #475569; }
+      .node-title { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #0f172a; text-anchor: middle; }
+      .node-desc { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 10px; fill: #475569; text-anchor: middle; }
+      .dec { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 11px; font-weight: 700; fill: #9a3412; text-anchor: middle; }
+      .lbl { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 10px; font-weight: 700; text-anchor: middle; }
+      .item { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 10px; fill: #334155; }
+      .pill { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 9.5px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+      .arr { stroke: #0284c7; stroke-width: 2; fill: none; marker-end: url(#a-blue); }
+      .arr-red { stroke: #dc2626; stroke-width: 2; fill: none; marker-end: url(#a-red); }
+      .arr-amber { stroke: #d97706; stroke-width: 2; fill: none; marker-end: url(#a-amber); }
+      .arr-green { stroke: #16a34a; stroke-width: 2; fill: none; marker-end: url(#a-green); }
+      .arr-gray { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#a-gray); }
+      .arr-dash { stroke: #16a34a; stroke-width: 2; stroke-dasharray: 5,4; fill: none; marker-end: url(#a-green); }
+    </style>
+    <marker id="a-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0284c7"/></marker>
+    <marker id="a-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#dc2626"/></marker>
+    <marker id="a-amber" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#d97706"/></marker>
+    <marker id="a-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#16a34a"/></marker>
+    <marker id="a-gray" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#64748b"/></marker>
+  </defs>
+
+  <rect width="1180" height="860" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="18" y="14" width="1144" height="50" rx="6" fill="#f0f9ff" stroke="#bae6fd"/>
+  <text x="34" y="36" class="title">DIAGRAMA 1.b — FLUJO ANTE UNA VULNERABILIDAD (04 OWASP WEBGOAT (JAVA / SPRING BOOT))</text>
+  <text x="34" y="54" class="subtitle">Decisiones completas exigidas: umbral, etapa bloqueante vs. aviso, avisos al equipo, falso positivo y cierre en DefectDojo</text>
+
+  <!-- Step 1 -->
+  <rect x="380" y="80" width="380" height="50" rx="6" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8"/>
+  <text x="570" y="101" class="node-title" style="fill:#0369a1;">1. Una herramienta detecta un hallazgo</text>
+  <text x="570" y="118" class="node-desc">SAST (Semgrep) · SCA (Trivy) · IaC (Trivy) · DAST (OWASP ZAP)</text>
+
+  <path d="M 570 130 L 570 154" class="arr"/>
+
+  <!-- Step 2 -->
+  <rect x="360" y="154" width="420" height="52" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="570" y="175" class="node-title" style="fill:#1d4ed8;">2. Envío automático a DefectDojo (API v2 · if: always())</text>
+  <text x="570" y="193" class="node-desc">POST /api/v2/reimport-scan/ · Deduplicación automática por Producto y Engagement</text>
+
+  <path d="M 570 206 L 570 230" class="arr"/>
+
+  <!-- DECISION 1: Supera el umbral? -->
+  <polygon points="570,230 715,272 570,314 425,272" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+  <text x="570" y="268" class="dec">¿Supera el umbral?</text>
+  <text x="570" y="283" class="node-desc" style="fill:#92400e;">(Crít &gt; 0 | Altas &gt; 0 | Med &gt; 10)</text>
+
+  <!-- NO branch -> stays active without blocking -->
+  <path d="M 715 272 L 850 272" class="arr-gray"/>
+  <text x="775" y="264" class="lbl" style="fill:#475569;">NO (Baja / dentro del límite)</text>
+  <rect x="850" y="242" width="260" height="60" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>
+  <text x="980" y="265" class="node-title">Queda registrado como activo</text>
+  <text x="980" y="282" class="node-desc">El pipeline NO se detiene; pasa a backlog</text>
+  <text x="980" y="295" class="node-desc">de revisión en DefectDojo</text>
+
+  <!-- YES branch -> DECISION 2: Etapa bloqueante? -->
+  <path d="M 570 314 L 570 344" class="arr-red"/>
+  <text x="595" y="333" class="lbl" style="fill:#b91c1c;">SÍ</text>
+
+  <polygon points="570,344 700,384 570,424 440,384" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="570" y="380" class="dec">¿La etapa es</text>
+  <text x="570" y="395" class="dec">bloqueante?</text>
+
+  <!-- NO -> Gate A Modo Aviso -->
+  <path d="M 440 384 L 310 384" class="arr-amber"/>
+  <text x="378" y="375" class="lbl" style="fill:#b45309;">NO (Gate A)</text>
+  <rect x="46" y="348" width="264" height="72" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8"/>
+  <text x="178" y="369" class="node-title" style="fill:#b45309;">Modo Aviso (continue-on-error: true)</text>
+  <text x="178" y="386" class="node-desc">Publica advertencia en PR / Step Summary</text>
+  <text x="178" y="401" class="node-desc">y continúa hacia Staging y DAST (ZAP)</text>
+
+  <!-- YES -> Gate B Bloqueante -->
+  <path d="M 570 424 L 570 454" class="arr-red"/>
+  <text x="615" y="443" class="lbl" style="fill:#b91c1c;">SÍ (Gate B)</text>
+  <rect x="370" y="454" width="400" height="62" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="570" y="476" class="node-title" style="fill:#991b1b;">El pipeline SE DETIENE (Exit Code 1)</text>
+  <text x="570" y="493" class="node-desc" style="fill:#7f1d1d;">Deploy a producción bloqueado (skipped) · Se notifica al autor</text>
+  <text x="570" y="506" class="node-desc" style="fill:#7f1d1d;">del commit/PR y al Security Team en GitHub Actions</text>
+
+  <!-- Converge all 3 paths into Step 3: Triage -->
+  <path d="M 178 420 L 178 546 L 360 546" class="arr-amber"/>
+  <path d="M 570 516 L 570 534" class="arr-red"/>
+  <path d="M 980 302 L 980 546 L 780 546" class="arr-gray"/>
+
+  <!-- Step 3: Triage in DefectDojo -->
+  <rect x="360" y="534" width="420" height="48" rx="6" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="570" y="554" class="node-title" style="fill:#5b21b6;">3. Triaje técnico en DefectDojo (Security Team)</text>
+  <text x="570" y="571" class="node-desc">Validación de explotabilidad, contexto real y priorización CVSS (P1–P4)</text>
+
+  <path d="M 570 582 L 570 606" class="arr"/>
+
+  <!-- DECISION 3: Falso Positivo? -->
+  <polygon points="570,606 680,644 570,682 460,644" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+  <text x="570" y="640" class="dec">¿Es Falso</text>
+  <text x="570" y="655" class="dec">Positivo?</text>
+
+  <!-- YES -> False Positive -->
+  <path d="M 460 644 L 315 644" class="arr-amber"/>
+  <text x="392" y="635" class="lbl" style="fill:#b45309;">SÍ</text>
+  <rect x="36" y="602" width="279" height="112" rx="6" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6"/>
+  <text x="175" y="623" class="node-title" style="fill:#b45309;">Falso Positivo Documentado</text>
+  <text x="48" y="643" class="item">• Marcar «False Positive» con nota</text>
+  <text x="56" y="657" class="item">técnica en DefectDojo (active=false).</text>
+  <text x="48" y="674" class="item">• Ajustar exclusión en el escáner</text>
+  <text x="56" y="688" class="item">(.semgrepignore / .trivyignore / ZAP).</text>
+  <rect x="65" y="694" width="220" height="16" rx="3" fill="#d97706"/>
+  <text x="175" y="705" class="pill">Excluido de futuros bloqueos Gate B</text>
+
+  <!-- NO -> Risk Accepted OR Remediation -->
+  <path d="M 680 644 L 785 644" class="arr-green"/>
+  <text x="732" y="635" class="lbl" style="fill:#15803d;">NO (Real)</text>
+
+  <!-- Risk Accepted box (top right) -->
+  <rect x="785" y="592" width="330" height="62" rx="6" fill="#faf5ff" stroke="#9333ea" stroke-width="1.5"/>
+  <text x="950" y="612" class="node-title" style="fill:#6b21a8;">Opción A: Riesgo Aceptado (solo Baja/Media)</text>
+  <text x="950" y="628" class="node-desc">Sin parche o mitigado por WAF/ClusterIP · Aprobación CISO</text>
+  <text x="950" y="642" class="node-desc">con fecha de revisión → Estado «Risk Accepted»</text>
+
+  <!-- Remediation box (bottom) -->
+  <path d="M 570 682 L 570 726 L 670 726" class="arr-green"/>
+  <rect x="670" y="678" width="445" height="96" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="892" y="698" class="node-title" style="fill:#15803d;">Opción B: Remediación Priorizada (P1 Crít · P2 &lt;48h · P3/P4)</text>
+  <text x="684" y="718" class="item">• Corregir código (consultas parametrizadas, eliminar eval/secretos),</text>
+  <text x="692" y="732" class="item">actualizar dependencias (SCA) o endurecer Dockerfile / Kubernetes (IaC).</text>
+  <text x="684" y="749" class="item">• Realizar nuevo commit &amp; push → reimport-scan limpio en DefectDojo.</text>
+  <rect x="752" y="754" width="280" height="16" rx="3" fill="#16a34a"/>
+  <text x="892" y="765" class="pill">4. Cierre automático: DefectDojo marca «Mitigated»</text>
+
+  <!-- Feedback Loop back to Step 1 -->
+  <path d="M 1115 726 L 1146 726 L 1146 105 L 760 105" class="arr-dash"/>
+  <text x="1134" y="420" text-anchor="middle" class="lbl" style="fill:#15803d;transform:rotate(-90deg);transform-origin:1134px 420px;">Nuevo commit dispara el pipeline desde el Paso 1</text>
+
+  <!-- Footer legend -->
+  <rect x="36" y="796" width="1108" height="44" rx="6" fill="#f8fafc" stroke="#cbd5e1"/>
+  <text x="590" y="815" class="node-title" style="font-size:11px;">Ciclo de Vida Completo (Shift Left + ASPM)</text>
+  <text x="590" y="831" class="node-desc">Detección automática → Ingesta DefectDojo (siempre) → Decisión de Umbral y Gate (Aviso vs. Bloqueo) → Triaje → Remediación → Cierre «Mitigated»</text>
+</svg>

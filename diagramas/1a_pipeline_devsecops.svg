@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 620" width="100%" height="100%">
+  <defs>
+    <style>
+      .title { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 19px; font-weight: 700; fill: #0f172a; }
+      .subtitle { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; fill: #475569; }
+      .stage-title { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #0369a1; }
+      .box-title { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 11.5px; font-weight: 700; fill: #1e293b; }
+      .box-desc { font-family: 'Segoe UI', Roboto, Arial, sans-serif; font-size: 9.8px; fill: #475569; }
+      .pill { font-family: Consolas, monospace; font-size: 8.8px; font-weight: 700; fill: #ffffff; }
+      .arrow { stroke: #0284c7; stroke-width: 2.2; fill: none; marker-end: url(#arr); }
+      .dash { stroke: #64748b; stroke-width: 1.8; stroke-dasharray: 4,4; fill: none; marker-end: url(#arr-gray); }
+      .dash-red { stroke: #dc2626; stroke-width: 2; stroke-dasharray: 5,3; fill: none; marker-end: url(#arr-red); }
+    </style>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0284c7"/></marker>
+    <marker id="arr-gray" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#64748b"/></marker>
+    <marker id="arr-red" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#dc2626"/></marker>
+  </defs>
+
+  <rect width="1280" height="620" rx="10" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <rect x="16" y="14" width="1248" height="52" rx="6" fill="#f0f9ff" stroke="#bae6fd"/>
+  <text x="32" y="37" class="title">DIAGRAMA 1.a — PIPELINE DEVSECOPS: 04 OWASP WEBGOAT (JAVA / SPRING BOOT)</text>
+  <text x="32" y="55" class="subtitle">GitHub Actions (7 Etapas / 9 Jobs con análisis estático paralelo) · Disparador: push / pull_request (main, develop, fix/*)</text>
+
+  <!-- Stage 1: Build & Tests -->
+  <rect x="18" y="96" width="132" height="224" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="84" y="120" text-anchor="middle" class="stage-title">1. CHECKOUT</text>
+  <rect x="28" y="138" width="112" height="68" rx="6" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="84" y="160" text-anchor="middle" class="box-title">WebGoat/WebGoat</text>
+  <text x="84" y="176" text-anchor="middle" class="box-desc">Repo Maven</text>
+  <text x="84" y="191" text-anchor="middle" class="box-desc">fetch-depth: 1</text>
+  <rect x="28" y="220" width="112" height="68" rx="6" fill="#ffffff" stroke="#94a3b8"/>
+  <text x="84" y="242" text-anchor="middle" class="box-title">Verify</text>
+  <text x="84" y="258" text-anchor="middle" class="box-desc">pom.xml</text>
+  <text x="84" y="273" text-anchor="middle" class="box-desc">py_compile CI</text>
+
+  <path d="M 150 208 L 176 208" class="arrow"/>
+
+  <!-- Stage 2: Parallel Static Analysis -->
+  <rect x="176" y="84" width="322" height="248" rx="8" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.5"/>
+  <text x="190" y="106" class="stage-title">2. ANÁLISIS ESTÁTICO EN PARALELO (2a / 2b / 2c)</text>
+
+  <rect x="188" y="118" width="298" height="62" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+  <text x="198" y="137" class="box-title">2a. SAST: Semgrep CE</text>
+  <rect x="352" y="124" width="126" height="17" rx="4" fill="#0284c7"/>
+  <text x="415" y="136" text-anchor="middle" class="pill">semgrep_report.json</text>
+  <text x="198" y="155" class="box-desc">Rulesets p/java + p/owasp-top-ten</text>
+  <text x="198" y="170" class="box-desc">SQLi JDBC, XXE, Deserialización</text>
+
+  <rect x="188" y="188" width="298" height="62" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+  <text x="198" y="207" class="box-title">2b. SCA: Trivy Maven (fs)</text>
+  <rect x="352" y="194" width="126" height="17" rx="4" fill="#0284c7"/>
+  <text x="415" y="206" text-anchor="middle" class="pill">trivy_sca_report.json</text>
+  <text x="198" y="225" class="box-desc">CVEs en dependencias pom.xml</text>
+  <text x="198" y="240" class="box-desc">Spring, Jackson, Logback (vuln)</text>
+
+  <rect x="188" y="258" width="298" height="62" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+  <text x="198" y="277" class="box-title">2c. IaC: Trivy Config</text>
+  <rect x="352" y="264" width="126" height="17" rx="4" fill="#0284c7"/>
+  <text x="415" y="276" text-anchor="middle" class="pill">trivy_iac_report.json</text>
+  <text x="198" y="295" class="box-desc">Dockerfile + docker-compose.yml</text>
+  <text x="198" y="310" class="box-desc">+ infra/kubernetes/ (privileged)</text>
+
+  <path d="M 498 208 L 526 208" class="arrow"/>
+
+  <!-- Stage 3: Gate A Advisory -->
+  <polygon points="586,154 646,208 586,262 526,208" fill="#fffbeb" stroke="#f59e0b" stroke-width="2.2"/>
+  <text x="586" y="202" text-anchor="middle" class="stage-title" style="fill:#b45309;">3. GATE A</text>
+  <text x="586" y="218" text-anchor="middle" class="box-desc" style="fill:#92400e;font-weight:700;">MODO AVISO</text>
+  <rect x="514" y="272" width="144" height="58" rx="5" fill="#fef3c7" stroke="#f59e0b"/>
+  <text x="586" y="287" text-anchor="middle" class="box-desc" style="fill:#92400e;font-weight:700;">continue-on-error: true</text>
+  <text x="586" y="302" text-anchor="middle" class="box-desc">Umbral aviso: &gt;0 Crít</text>
+  <text x="586" y="316" text-anchor="middle" class="box-desc">&gt;0 Altas | &gt;10 Medias</text>
+
+  <path d="M 646 208 L 674 208" class="arrow"/>
+
+  <!-- Stage 4: Staging & Real OWASP ZAP -->
+  <rect x="674" y="102" width="252" height="212" rx="8" fill="#f0fdf4" stroke="#4ade80" stroke-width="1.5"/>
+  <text x="688" y="124" class="stage-title" style="fill:#15803d;">4. STAGING &amp; DAST (ZAP REAL)</text>
+  <rect x="686" y="138" width="228" height="62" rx="6" fill="#ffffff" stroke="#86efac"/>
+  <text x="696" y="158" class="box-title">Docker webgoat/webgoat:latest</text>
+  <text x="696" y="174" class="box-desc">Contenedor oficial en :8080</text>
+  <text x="696" y="189" class="box-desc">/WebGoat/login HTTP 200</text>
+  <rect x="686" y="210" width="228" height="90" rx="6" fill="#ffffff" stroke="#86efac"/>
+  <text x="696" y="230" class="box-title">OWASP ZAP (baseline / full)</text>
+  <rect x="696" y="238" width="106" height="17" rx="4" fill="#15803d"/>
+  <text x="749" y="250" text-anchor="middle" class="pill">zap_report.xml</text>
+  <rect x="808" y="238" width="96" height="17" rx="4" fill="#166534"/>
+  <text x="856" y="250" text-anchor="middle" class="pill">.json / .html</text>
+  <text x="696" y="273" class="box-desc">Escaneo real :8080/WebGoat/login</text>
+  <text x="696" y="288" class="box-desc">(Cabeceras, cookies, superficie)</text>
+
+  <path d="M 926 208 L 964 208" class="arrow"/>
+
+  <!-- Stage 6: Gate B Blocking -->
+  <rect x="944" y="84" width="166" height="56" rx="5" fill="#fee2e2" stroke="#dc2626"/>
+  <text x="1027" y="100" text-anchor="middle" class="box-desc" style="fill:#991b1b;font-weight:700;">Umbral Bloqueante:</text>
+  <text x="1027" y="115" text-anchor="middle" class="box-desc" style="fill:#991b1b;">Crít ≤ 0 | Altas ≤ 0 | Med ≤ 10</text>
+  <text x="1027" y="130" text-anchor="middle" class="box-desc" style="fill:#b91c1c;font-weight:700;">exit 1 si incumple</text>
+  <line x1="1027" y1="140" x2="1027" y2="154" stroke="#dc2626" stroke-width="1.5"/>
+
+  <polygon points="1027,154 1090,208 1027,262 964,208" fill="#fef2f2" stroke="#dc2626" stroke-width="2.2"/>
+  <text x="1027" y="202" text-anchor="middle" class="stage-title" style="fill:#b91c1c;">6. GATE B</text>
+  <text x="1027" y="218" text-anchor="middle" class="box-desc" style="fill:#991b1b;font-weight:700;">BLOQUEANTE</text>
+
+  <path d="M 1090 208 L 1126 208" class="arrow"/>
+
+  <!-- Stage 7: Production -->
+  <rect x="1126" y="132" width="136" height="152" rx="8" fill="#faf5ff" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="1194" y="158" text-anchor="middle" class="stage-title" style="fill:#6b21a8;">7. PRODUCCIÓN</text>
+  <text x="1194" y="182" text-anchor="middle" class="box-title">Deploy Kubernetes</text>
+  <text x="1194" y="204" text-anchor="middle" class="box-desc">Solo rama main</text>
+  <text x="1194" y="220" text-anchor="middle" class="box-desc">si Gate B == exit 0</text>
+  <rect x="1144" y="240" width="100" height="22" rx="4" fill="#16a34a"/>
+  <text x="1194" y="255" text-anchor="middle" class="pill">RELEASE SEGURA</text>
+
+  <!-- Stage 5: DefectDojo Centralization -->
+  <rect x="176" y="392" width="914" height="206" rx="8" fill="#f8fafc" stroke="#0284c7" stroke-width="2"/>
+  <rect x="176" y="392" width="914" height="34" rx="8" fill="#0284c7"/>
+  <text x="196" y="414" style="font-family:'Segoe UI',Arial,sans-serif;font-size:13px;font-weight:700;fill:#ffffff;">5. GESTIÓN CENTRALIZADA — OWASP DEFECTDOJO API REST v2 (if: always() · Secrets CI/CD)</text>
+
+  <!-- Arrows from Static & DAST down to DefectDojo -->
+  <path d="M 336 332 L 336 392" class="dash"/>
+  <text x="344" y="366" class="box-desc">SAST + SCA + IaC (JSON)</text>
+  <path d="M 800 314 L 800 356 L 670 356 L 670 392" class="dash"/>
+  <text x="678" y="378" class="box-desc">DAST (zap_report.xml)</text>
+
+  <rect x="196" y="440" width="280" height="142" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="210" y="462" class="stage-title">Importación Automática API v2</text>
+  <text x="210" y="484" class="box-desc">• POST /api/v2/reimport-scan/</text>
+  <text x="210" y="502" class="box-desc">• Producto: OWASP WebGoat</text>
+  <text x="210" y="520" class="box-desc">• Engagement: DevSecOps CI/CD Pipeline</text>
+  <text x="210" y="538" class="box-desc">• close_old_findings=true (cierre auto)</text>
+  <text x="210" y="556" class="box-desc">• Secrets: DEFECTDOJO_URL / API_KEY</text>
+
+  <rect x="494" y="440" width="280" height="142" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="508" y="462" class="stage-title">Deduplicación y Triaje</text>
+  <text x="508" y="484" class="box-desc">• Deduplicación activa en el engagement</text>
+  <text x="508" y="502" class="box-desc">• Clasificación por severidad (CVSS)</text>
+  <text x="508" y="520" class="box-desc">• Falsos Positivos con nota justificativa</text>
+  <text x="508" y="538" class="box-desc">• Hallazgos corregidos → Mitigated</text>
+  <text x="508" y="556" class="box-desc">• Artefacto: defectdojo_consolidated.json</text>
+
+  <rect x="792" y="440" width="280" height="142" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="806" y="462" class="stage-title">Retroalimentación Real al Gate B</text>
+  <text x="806" y="484" class="box-desc">• scripts/quality_gate.py --defectdojo</text>
+  <text x="806" y="502" class="box-desc">• Evalúa by_severity_active (post-triaje)</text>
+  <text x="806" y="520" class="box-desc">• Excluye False Positive y Mitigated</text>
+  <text x="806" y="538" class="box-desc">• Fallback transparente a informes reales</text>
+  <text x="806" y="556" class="box-desc">  si aún no hay secrets configurados</text>
+
+  <!-- Feedback arrow DefectDojo -> Gate B -->
+  <path d="M 1027 392 L 1027 262" class="dash-red"/>
+  <text x="1018" y="346" text-anchor="end" class="box-desc" style="fill:#b91c1c;font-weight:700;">defectdojo_consolidated.json</text>
+  <text x="1018" y="360" text-anchor="end" class="box-desc" style="fill:#b91c1c;">(hallazgos activos post-triaje)</text>
+</svg>
