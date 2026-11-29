@@ -75,7 +75,7 @@ jobs:
           fetch-depth: 1
       - run: mkdir -p evidencias/sca
       - name: Ejecutar Trivy SCA sobre pom.xml (Maven)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           trivy-config: "config/trivy.yaml"
           scan-type: "fs"
@@ -107,7 +107,7 @@ jobs:
           mkdir -p iac-target
           if [ -f target-app/Dockerfile ]; then cp target-app/Dockerfile iac-target/; fi
           cp -r infra/* iac-target/
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           trivy-config: "config/trivy.yaml"
           scan-type: "config"
