@@ -3,7 +3,12 @@
   "scorecard": {
     "enabled": true,
     "min_grade_passing": "C",
-    "weights": { "CRITICAL": 35, "HIGH": 15, "MEDIUM": 5, "LOW": 1 }
+    "weights": {
+      "CRITICAL": 35,
+      "HIGH": 15,
+      "MEDIUM": 5,
+      "LOW": 1
+    }
   },
   "supply_chain": {
     "sbom_format": "CycloneDX 1.5",
@@ -14,19 +19,31 @@
       "mode": "advisory",
       "blocking": false,
       "continue_on_error": true,
-      "thresholds": { "CRITICAL": 0, "HIGH": 0, "MEDIUM": 10 }
+      "thresholds": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 10
+      }
     },
     "gate_b_dast_advisory": {
       "mode": "advisory",
       "blocking": false,
       "continue_on_error": true,
-      "thresholds": { "CRITICAL": 0, "HIGH": 0, "MEDIUM": 10 }
+      "thresholds": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 10
+      }
     },
     "gate_c_compliance_blocking": {
       "mode": "blocking",
       "blocking": true,
       "continue_on_error": false,
-      "thresholds": { "CRITICAL": 0, "HIGH": 0, "MEDIUM": 10 },
+      "thresholds": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 10
+      },
       "sla_compliance_required": true
     }
   }

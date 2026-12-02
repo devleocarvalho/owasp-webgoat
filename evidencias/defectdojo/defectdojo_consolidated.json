@@ -1,0 +1,47 @@
+{
+  "source": "defectdojo_api_v2",
+  "defectdojo_url": "https://ideal-space-waffle-v6rvjwq96g5wfxv9-8080.app.github.dev",
+  "product": {
+    "id": 3,
+    "name": "OWASP WebGoat"
+  },
+  "engagement": {
+    "id": 3,
+    "name": "DevSecOps CI/CD Pipeline"
+  },
+  "exported_at": "2026-12-02T19:42:56Z",
+  "summary": {
+    "total_findings": 85,
+    "by_severity_total": {
+      "Critical": 1,
+      "High": 41,
+      "Medium": 33,
+      "Low": 10,
+      "Info": 0
+    },
+    "by_severity_active": {
+      "Critical": 1,
+      "High": 41,
+      "Medium": 33,
+      "Low": 10,
+      "Info": 0
+    },
+    "false_positives": 0,
+    "mitigated": 0,
+    "duplicates": 0,
+    "sla_policy_days": {
+      "Critical": 7,
+      "High": 30,
+      "Medium": 90,
+      "Low": 180,
+      "Info": 365
+    },
+    "sla_metrics": {
+      "on_time": 85,
+      "warning": 0,
+      "breached": 0,
+      "overdue_findings": []
+    }
+  },
+  "findings_count": 85
+}
