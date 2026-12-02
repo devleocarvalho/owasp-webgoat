@@ -265,23 +265,81 @@ class DefectDojoClient:
         return self._request_json("POST", f"/api/v2/findings/{finding_id}/notes/", payload={"entry": entry})
 
 
+# Políticas estándar corporativas de SLA de remediación (en días por severidad)
+DEFAULT_SLA_DAYS: Dict[str, int] = {
+    "Critical": 7,     # 7 días para críticas (RCE, bypass auth)
+    "High": 30,        # 30 días para altas (SQLi, SSRF, IDOR)
+    "Medium": 90,      # 90 días para medias (CORS, CSP, Headers)
+    "Low": 180,        # 180 días para bajas
+    "Info": 365,       # 365 días para informativas
+}
+
+
 def summarize(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
     total = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0, "Info": 0}
     active = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0, "Info": 0}
+    sla_stats = {
+        "on_time": 0,
+        "warning": 0,  # <= 5 días restantes
+        "breached": 0, # SLA vencido
+        "overdue_findings": [],
+    }
+    today = datetime.date.today()
     fp = mitigated = duplicates = 0
+
     for f in findings:
         sev = str(f.get("severity", "Info")).capitalize()
         if sev not in total:
             sev = "Info"
         total[sev] += 1
-        if f.get("duplicate"):
+        
+        is_dup = bool(f.get("duplicate"))
+        is_fp = bool(f.get("false_p"))
+        is_mit = bool(f.get("is_mitigated"))
+        is_act = bool(f.get("active", True)) and not is_dup and not is_fp and not is_mit
+
+        if is_dup:
             duplicates += 1
-        elif f.get("false_p"):
+        elif is_fp:
             fp += 1
-        elif f.get("is_mitigated"):
+        elif is_mit:
             mitigated += 1
-        elif f.get("active", True):
+        elif is_act:
             active[sev] += 1
+
+            # --- Cálculo de Envejecimiento (Age) y SLA ---
+            date_str = f.get("date")
+            discovery_date = today
+            if date_str:
+                try:
+                    discovery_date = datetime.date.fromisoformat(str(date_str).split("T")[0])
+                except Exception:
+                    discovery_date = today
+
+            age_days = max(0, (today - discovery_date).days)
+            max_sla = DEFAULT_SLA_DAYS.get(sev, 90)
+            remaining_days = max_sla - age_days
+
+            finding_sla_info = {
+                "id": f.get("id"),
+                "title": f.get("title", "Unknown"),
+                "severity": sev,
+                "discovery_date": discovery_date.isoformat(),
+                "age_days": age_days,
+                "sla_days_limit": max_sla,
+                "sla_days_remaining": remaining_days,
+                "is_breached": remaining_days < 0,
+            }
+
+            if remaining_days < 0:
+                sla_stats["breached"] += 1
+                sla_stats["overdue_findings"].append(finding_sla_info)
+            elif remaining_days <= 5:
+                sla_stats["warning"] += 1
+                sla_stats["on_time"] += 1
+            else:
+                sla_stats["on_time"] += 1
+
     return {
         "total_findings": len(findings),
         "by_severity_total": total,
@@ -289,6 +347,8 @@ def summarize(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
         "false_positives": fp,
         "mitigated": mitigated,
         "duplicates": duplicates,
+        "sla_policy_days": DEFAULT_SLA_DAYS,
+        "sla_metrics": sla_stats,
     }
 
 
@@ -298,22 +358,44 @@ def write_summary(product: str, engagement: str, url: str, summary: Dict[str, An
         return
     tot = summary["by_severity_total"]
     act = summary["by_severity_active"]
+    sla = summary.get("sla_metrics", {})
+    overdue = sla.get("overdue_findings", [])
+
     lines = [
-        "## 🗼 OWASP DefectDojo — Centralización API REST v2 (Real)",
+        "## 🗼 OWASP DefectDojo — Centralización API REST v2 & SLA Tracking",
         "",
         f"- **Instancia:** `{url}`",
         f"- **Producto:** `{product}` · **Engagement:** `{engagement}`",
-        f"- **Total:** {summary['total_findings']} · **Activas:** {sum(act.values())} · **Falsos Positivos:** {summary['false_positives']} · **Mitigadas:** {summary['mitigated']} · **Duplicados:** {summary['duplicates']}",
+        f"- **Total Registradas:** {summary['total_findings']} · **Activas (Post-triaje):** {sum(act.values())} · **Mitigadas:** {summary['mitigated']} · **Falsos Positivos:** {summary['false_positives']} · **Duplicados:** {summary['duplicates']}",
         "",
-        "| Severidad | Registradas | Activas (post-triaje) |",
-        "| :--- | :---: | :---: |",
-        f"| 🔴 Críticas | {tot['Critical']} | {act['Critical']} |",
-        f"| 🟠 Altas | {tot['High']} | {act['High']} |",
-        f"| 🟡 Medias | {tot['Medium']} | {act['Medium']} |",
-        f"| 🔵 Bajas | {tot['Low']} | {act['Low']} |",
-        f"| ⚪ Informativas | {tot['Info']} | {act['Info']} |",
+        "### 📊 Estado de Severidades Activas",
+        "| Severidad | Registradas | Activas | SLA Máximo |",
+        "| :--- | :---: | :---: | :---: |",
+        f"| 🔴 Críticas | {tot['Critical']} | **{act['Critical']}** | {DEFAULT_SLA_DAYS['Critical']} días |",
+        f"| 🟠 Altas | {tot['High']} | **{act['High']}** | {DEFAULT_SLA_DAYS['High']} días |",
+        f"| 🟡 Medias | {tot['Medium']} | **{act['Medium']}** | {DEFAULT_SLA_DAYS['Medium']} días |",
+        f"| 🔵 Bajas | {tot['Low']} | **{act['Low']}** | {DEFAULT_SLA_DAYS['Low']} días |",
+        f"| ⚪ Informativas | {tot['Info']} | **{act['Info']}** | {DEFAULT_SLA_DAYS['Info']} días |",
+        "",
+        "### ⏱️ Monitoreo de SLA y Envejecimiento (Aging)",
+        f"- 🟢 **Dentro de plazo:** `{sla.get('on_time', 0)}`",
+        f"- 🟡 **En riesgo (≤ 5 días restantes):** `{sla.get('warning', 0)}`",
+        f"- 🚨 **SLA Vencido / Atrasadas:** `{sla.get('breached', 0)}`",
         "",
     ]
+
+    if overdue:
+        lines.extend([
+            "#### ⚠️ Hallazgos Activos con SLA Vencido",
+            "| ID | Severidad | Título | Fecha Hallazgo | Días Abierta | Plazo SLA | Retraso |",
+            "| :---: | :---: | :--- | :---: | :---: | :---: | :---: |",
+        ])
+        for o in overdue[:10]:
+            lines.append(
+                f"| #{o['id']} | `{o['severity']}` | {str(o['title'])[:45]} | {o['discovery_date']} | {o['age_days']} d | {o['sla_days_limit']} d | 🚨 **+{abs(o['sla_days_remaining'])} d** |"
+            )
+        lines.append("")
+
     with open(sf, "a", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
@@ -328,6 +410,8 @@ def main() -> None:
     parser.add_argument("--semgrep", default="")
     parser.add_argument("--trivy-sca", default="")
     parser.add_argument("--trivy-iac", default="")
+    parser.add_argument("--trivy-secrets", default="", help="Informe de secretos de Trivy (JSON)")
+    parser.add_argument("--trivy-image", default="", help="Informe de escaneo de imagen Docker de Trivy (JSON)")
     parser.add_argument("--zap", default="")
     parser.add_argument("--fp-keyword", default="cors", help="Palabra clave para marcar Falso Positivo documentado")
     parser.add_argument(
@@ -365,6 +449,8 @@ def main() -> None:
                 ("SAST", "Semgrep JSON Report", "SAST - Semgrep", args.semgrep),
                 ("SCA", "Trivy Scan", "SCA - Trivy Dependencies", args.trivy_sca),
                 ("IaC", "Trivy Scan", "IaC - Trivy Config", args.trivy_iac),
+                ("Secrets", "Trivy Scan", "Secrets - Trivy Secrets", args.trivy_secrets),
+                ("Image", "Trivy Scan", "Container Image - Trivy", args.trivy_image),
                 ("DAST", "ZAP Scan", "DAST - OWASP ZAP", args.zap),
             ]
             for label, scan_type, title, path in scans:
@@ -378,23 +464,24 @@ def main() -> None:
 
         elif args.action == "triage":
             findings = client.list_findings(engagement_id)
-            kw = args.fp_keyword.lower().strip()
+            keywords = [k.strip().lower() for k in args.fp_keyword.split(",") if k.strip()]
             marked = 0
             for f in findings:
                 text = f"{f.get('title', '')} {f.get('description', '')}".lower()
-                if kw and kw in text and not f.get("false_p"):
+                matched_kw = next((kw for kw in keywords if kw in text), None)
+                if matched_kw and not f.get("false_p"):
                     fid = int(f["id"])
                     client.patch_finding(fid, {"false_p": True, "active": False, "verified": False})
                     try:
-                        client.add_note(fid, f"Triaje automático documentado: {args.fp_reason}")
+                        client.add_note(fid, f"Triaje automático documentado: {args.fp_reason} (Regla: '{matched_kw}')")
                     except Exception:
                         pass
-                    print(f"[+] Hallazgo #{fid} ('{f.get('title')}') marcado como False Positive vía API v2.")
+                    print(f"[+] Hallazgo #{fid} ('{f.get('title')}') marcado como False Positive vía API v2 (regla: '{matched_kw}').")
                     marked += 1
             if marked:
-                print(f"[+] Triaje completado: {marked} hallazgo(s) marcados como False Positive para '{kw}'.")
+                print(f"[+] Triaje completado: {marked} hallazgo(s) marcados como False Positive para {keywords}.")
             else:
-                print(f"[i] Ningún hallazgo nuevo pendiente de marcar como False Positive para '{kw}'.")
+                print(f"[i] Ningún hallazgo nuevo pendiente de marcar como False Positive para {keywords}.")
 
         elif args.action == "export":
             findings = client.list_findings(engagement_id)

@@ -1,4 +1,4 @@
-name: "DevSecOps CI/CD — 04 OWASP WebGoat (Java / Spring Boot)"
+name: "DevSecOps CI/CD — 04 OWASP WebGoat (Java / Spring Boot + SBOM + Image Scan)"
 
 on:
   push:
@@ -80,7 +80,7 @@ jobs:
           trivy-config: "config/trivy.yaml"
           scan-type: "fs"
           scan-ref: "target-app"
-          scanners: "vuln,secret"
+          scanners: "vuln"
           format: "json"
           output: "evidencias/sca/trivy_sca_report.json"
           severity: "CRITICAL,HIGH,MEDIUM,LOW"
@@ -121,9 +121,93 @@ jobs:
           name: iac-trivy-report
           path: evidencias/iac/
 
+  secrets-trivy:
+    name: "2d. Secrets (Trivy)"
+    needs: [build-and-verify]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: WebGoat/WebGoat
+          path: target-app
+          fetch-depth: 1
+      - run: mkdir -p evidencias/secrets
+      - name: Auditar secretos hardcodeados en OWASP WebGoat
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "target-app"
+          scanners: "secret"
+          format: "json"
+          output: "evidencias/secrets/trivy_secrets_report.json"
+          severity: "CRITICAL,HIGH,MEDIUM,LOW"
+          exit-code: "0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: secrets-trivy-report
+          path: evidencias/secrets/
+
+  sbom-and-image-scan:
+    name: "2e. SBOM (CycloneDX) & Image Scan"
+    needs: [build-and-verify]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: WebGoat/WebGoat
+          path: target-app
+          fetch-depth: 1
+      - run: mkdir -p evidencias/sbom evidencias/image
+      - name: Generar SBOM CycloneDX 1.5 del proyecto Maven (WebGoat)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "target-app"
+          format: "cyclonedx"
+          output: "evidencias/sbom/webgoat-sbom.cdx.json"
+          exit-code: "0"
+      - name: Escanear imagen Docker oficial (webgoat/webgoat:latest)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: "webgoat/webgoat:latest"
+          format: "json"
+          output: "evidencias/image/trivy_image_report.json"
+          severity: "CRITICAL,HIGH,MEDIUM,LOW"
+          exit-code: "0"
+      - name: Resumen SBOM CycloneDX en Job Summary
+        run: |
+          python3 -c '
+          import json, os, collections
+          p = "evidencias/sbom/webgoat-sbom.cdx.json"
+          d = json.load(open(p, encoding="utf-8"))
+          comps = d.get("components", [])
+          types = collections.Counter(c.get("type", "unknown") for c in comps)
+          lines = [
+              "## 📦 Supply Chain — SBOM CycloneDX 1.5 (OWASP WebGoat)",
+              f"- **Spec Version:** `{d.get(\"specVersion\", \"1.5\")}` · **Total de Componentes:** **`{len(comps)}`**",
+              "- **Distribución por tipo:** " + ", ".join(f"`{k}`: {v}" for k, v in types.most_common(5)),
+              ""
+          ]
+          sf = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          if sf:
+              with open(sf, "a", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+          print(f"[+] SBOM CycloneDX generado con {len(comps)} componentes.")
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx-report
+          path: evidencias/sbom/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-trivy-report
+          path: evidencias/image/
+
   quality-gate-advisory:
-    name: "3. Gate A (Aviso)"
-    needs: [sast-semgrep, sca-trivy, iac-trivy]
+    name: "3. Gate A (Aviso Pré-Staging)"
+    needs: [sast-semgrep, sca-trivy, iac-trivy, secrets-trivy, sbom-and-image-scan]
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -134,15 +218,25 @@ jobs:
         with: { name: sca-trivy-report, path: evidencias/sca/ }
       - uses: actions/download-artifact@v4
         with: { name: iac-trivy-report, path: evidencias/iac/ }
-      - name: Evaluar Quality Gate A (Modo Aviso)
+      - uses: actions/download-artifact@v4
+        with: { name: secrets-trivy-report, path: evidencias/secrets/ }
+      - uses: actions/download-artifact@v4
+        with: { name: image-trivy-report, path: evidencias/image/ }
+      - uses: actions/download-artifact@v4
+        with: { name: sbom-cyclonedx-report, path: evidencias/sbom/ }
+      - name: Evaluar Quality Gate A (Modo Aviso Pré-Staging)
         run: |
           python3 scripts/quality_gate.py \
             --project "04-owasp-webgoat" \
             --mode advisory \
+            --gate gate_a_advisory \
             --policy config/quality_gate_policy.json \
             --semgrep evidencias/sast/semgrep_report.json \
             --trivy-sca evidencias/sca/trivy_sca_report.json \
-            --trivy-iac evidencias/iac/trivy_iac_report.json
+            --trivy-iac evidencias/iac/trivy_iac_report.json \
+            --trivy-secrets evidencias/secrets/trivy_secrets_report.json \
+            --trivy-image evidencias/image/trivy_image_report.json \
+            --sbom evidencias/sbom/webgoat-sbom.cdx.json
 
   dast-zap:
     name: "4. Staging & DAST (OWASP ZAP)"
@@ -183,15 +277,33 @@ jobs:
       - name: Detener Staging
         if: always()
         working-directory: infra
-        run: docker compose down
+        run: docker compose down -v
       - uses: actions/upload-artifact@v4
         with:
           name: dast-zap-report
           path: evidencias/dast/
 
-  defectdojo-sync:
-    name: "5. DefectDojo (API v2)"
+  quality-gate-dast-advisory:
+    name: "5. Gate B (Aviso DAST)"
     needs: [dast-zap]
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: dast-zap-report, path: evidencias/dast/ }
+      - name: Evaluar Quality Gate B (Aviso Dinámico DAST)
+        run: |
+          python3 scripts/quality_gate.py \
+            --project "04-owasp-webgoat" \
+            --mode dast-advisory \
+            --gate gate_b_dast_advisory \
+            --policy config/quality_gate_policy.json \
+            --zap evidencias/dast/zap_report.xml
+
+  defectdojo-sync:
+    name: "6. DefectDojo (API v2)"
+    needs: [quality-gate-dast-advisory]
     runs-on: ubuntu-latest
     if: always()
     env:
@@ -209,9 +321,15 @@ jobs:
         with: { name: iac-trivy-report, path: evidencias/iac/ }
         continue-on-error: true
       - uses: actions/download-artifact@v4
+        with: { name: secrets-trivy-report, path: evidencias/secrets/ }
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
+        with: { name: image-trivy-report, path: evidencias/image/ }
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
         with: { name: dast-zap-report, path: evidencias/dast/ }
         continue-on-error: true
-      - name: Importar informes reales, triaje y exportación API v2
+      - name: Importar informes reales, triaje documentado y exportación API v2
         run: |
           mkdir -p evidencias/defectdojo
           python3 scripts/defectdojo_import.py --action import \
@@ -219,11 +337,13 @@ jobs:
             --semgrep evidencias/sast/semgrep_report.json \
             --trivy-sca evidencias/sca/trivy_sca_report.json \
             --trivy-iac evidencias/iac/trivy_iac_report.json \
+            --trivy-secrets evidencias/secrets/trivy_secrets_report.json \
+            --trivy-image evidencias/image/trivy_image_report.json \
             --zap evidencias/dast/zap_report.xml
           python3 scripts/defectdojo_import.py --action triage \
             --product "$PRODUCT_NAME" --engagement "$ENGAGEMENT_NAME" \
-            --fp-keyword "timestamp" \
-            --fp-reason "Alerta informativa de timestamp en cabecera/respuesta de Spring Boot sin impacto de seguridad."
+            --fp-keyword "timestamp,x-powered-by" \
+            --fp-reason "Alerta informativa de timestamp/cabecera en Spring Boot staging detrás de Ingress TLS."
           python3 scripts/defectdojo_import.py --action export \
             --product "$PRODUCT_NAME" --engagement "$ENGAGEMENT_NAME" \
             --output evidencias/defectdojo/defectdojo_consolidated.json
@@ -233,7 +353,7 @@ jobs:
           path: evidencias/defectdojo/
 
   quality-gate-blocking:
-    name: "6. Gate B (Bloqueante)"
+    name: "7. Gate C (Bloqueante, SLA & Scorecard)"
     needs: [defectdojo-sync]
     runs-on: ubuntu-latest
     steps:
@@ -248,28 +368,41 @@ jobs:
         with: { name: iac-trivy-report, path: evidencias/iac/ }
         continue-on-error: true
       - uses: actions/download-artifact@v4
+        with: { name: secrets-trivy-report, path: evidencias/secrets/ }
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
+        with: { name: image-trivy-report, path: evidencias/image/ }
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
+        with: { name: sbom-cyclonedx-report, path: evidencias/sbom/ }
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
         with: { name: dast-zap-report, path: evidencias/dast/ }
         continue-on-error: true
       - uses: actions/download-artifact@v4
         with: { name: defectdojo-metrics, path: evidencias/defectdojo/ }
         continue-on-error: true
-      - name: Evaluar Quality Gate B (0 Críticas, 0 Altas, <=10 Medias)
+      - name: Evaluar Quality Gate C (0 Críticas, 0 Altas, <=10 Medias, SLA + Scorecard)
         run: |
           python3 scripts/quality_gate.py \
             --project "04-owasp-webgoat" \
             --mode blocking \
+            --gate gate_c_compliance_blocking \
             --policy config/quality_gate_policy.json \
             --semgrep evidencias/sast/semgrep_report.json \
             --trivy-sca evidencias/sca/trivy_sca_report.json \
             --trivy-iac evidencias/iac/trivy_iac_report.json \
+            --trivy-secrets evidencias/secrets/trivy_secrets_report.json \
+            --trivy-image evidencias/image/trivy_image_report.json \
+            --sbom evidencias/sbom/webgoat-sbom.cdx.json \
             --zap evidencias/dast/zap_report.xml \
             --defectdojo evidencias/defectdojo/defectdojo_consolidated.json
 
   deploy-production:
-    name: "7. Deploy Producción (K8s)"
+    name: "8. Deploy Producción (K8s)"
     needs: [quality-gate-blocking]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && success()
     steps:
       - uses: actions/checkout@v4
-      - run: echo "[OK] Quality Gate B superado. Desplegando OWASP WebGoat en Kubernetes."
+      - run: echo "[OK] Quality Gate C, SBOM y Security Scorecard superados. Desplegando OWASP WebGoat en Kubernetes."
