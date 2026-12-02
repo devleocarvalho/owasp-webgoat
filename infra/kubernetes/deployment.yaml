@@ -15,15 +15,35 @@ spec:
       labels:
         app: webgoat
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: webgoat
-          image: webgoat/webgoat:latest
+          image: webgoat/webgoat:v2023.8
           ports:
             - containerPort: 8080
-          # Desconfiguraciones IaC intencionadas para auditoría Trivy Config
+          # Remediação IaC (Trivy KSV-0014, KSV-0017, KSV-0118)
           securityContext:
-            privileged: true
-            allowPrivilegeEscalation: true
-            readOnlyRootFilesystem: false
-            runAsNonRoot: false
-          resources: {}
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          volumeMounts:
+            - name: tmp-jvm
+              mountPath: /tmp
+      volumes:
+        - name: tmp-jvm
+          emptyDir: {}
